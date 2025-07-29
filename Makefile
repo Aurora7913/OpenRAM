@@ -23,11 +23,6 @@ SKY130_CIEL = e8294524e5f67c533c5d0c3afa0bcc5b2a5fa066 # 2022.07.29
 # Ciel GF180 PDK
 GF180_CIEL = cd1748bb197f9b7af62a54507de6624e30363943 # 2023.12.04
 
-# Skywater PDK
-SKY130_PDKS_DIR ?= $(PDK_ROOT)/skywater-pdk
-SKY130_PDKS_GIT_REPO ?= https://github.com/google/skywater-pdk.git
-SKY130_PDKS_GIT_COMMIT ?= f70d8ca46961ff92719d8870a18a076370b85f6c
-
 # GF180 PDK
 GF180_PDKS_DIR ?= $(PDK_ROOT)/gf180mcu-pdk
 GF180_PDKS_GIT_REPO ?= https://github.com/google/gf180mcu-pdk.git
@@ -35,7 +30,6 @@ GF180_PDKS_GIT_COMMIT ?= main
 
 # Create lists of all the files to copy/link
 GDS_FILES := $(sort $(wildcard $(SRAM_LIB_DIR)/cells/*/*.gds))
-GDS_FILES := $(GDS_FILES) $(PDK_ROOT)/skywater-pdk/libraries/sky130_fd_sc_hd/latest/cells/dlxtn/sky130_fd_sc_hd__dlxtn_1.gds
 MAG_FILES := $(sort $(wildcard $(SRAM_LIB_DIR)/cells/*/*.mag))
 
 SPICE_SUFFIX := spice
@@ -44,7 +38,6 @@ SPICE_CALIBRE_SUFFIX := lvs.calibre.$(SPICE_SUFFIX)
 SPICE_KLAYOUT_SUFFIX := lvs.klayout.$(SPICE_SUFFIX)
 SPICE_BASE_SUFFIX := base.$(SPICE_SUFFIX)
 ALL_SPICE_FILES := $(sort $(wildcard $(SRAM_LIB_DIR)/cells/*/*.$(SPICE_SUFFIX)))
-ALL_SPICE_FILES := $(ALL_SPICE_FILES) $(PDK_ROOT)/skywater-pdk/libraries/sky130_fd_sc_hd/latest/cells/dlxtn/sky130_fd_sc_hd__dlxtn_1.spice
 
 MAGLEF_SUFFIX := maglef
 MAGLEF_FILES := $(sort $(wildcard $(SRAM_LIB_DIR)/cells/*/*.$(MAGLEF_SUFFIX)))
@@ -65,13 +58,6 @@ ifndef PDK_ROOT
 	$(error PDK_ROOT is undefined, please export it before running make)
 endif
 
-$(SKY130_PDKS_DIR): check-pdk-root
-	@echo "Cloning skywater PDK..."
-	@[ -d $(PDK_ROOT)/skywater-pdk ] || \
-		git clone https://github.com/google/skywater-pdk.git $(PDK_ROOT)/skywater-pdk
-	@git -C $(SKY130_PDKS_DIR) checkout $(SKY130_PDKS_GIT_COMMIT) && \
-		git -C $(SKY130_PDKS_DIR) submodule update --init libraries/sky130_fd_pr/latest libraries/sky130_fd_sc_hd/latest
-
 $(GF180_PDKS_DIR): check-pdk-root
 	@echo "Cloning gf PDK..."
 	@[ -d $(PDK_ROOT)/gf180mcu-pdk ] || \
@@ -88,11 +74,11 @@ $(SRAM_LIB_DIR): check-pdk-root
 	@git -C $(SRAM_LIB_DIR) fetch
 	@git -C $(SRAM_LIB_DIR) checkout $(SRAM_LIB_GIT_COMMIT)
 
-sky130-install: $(SRAM_LIB_DIR)
+sky130-install:
+	@[ -d $(SRAM_LIB_DIR) ] || \
+		(echo "Warning: $(SRAM_LIB_DIR) not found!! Run make $(SRAM_LIB_DIR) first." &&  false)
 	@[ -d $(PDK_ROOT)/sky130A ] || \
 		(echo "Warning: $(PDK_ROOT)/sky130A not found!! Run make sky130-pdk first." &&  false)
-	@[ -d $(PDK_ROOT)/skywater-pdk ] || \
-		(echo "Warning: $(PDK_ROOT)/skywater-pdk not found!! Run make sky130-pdk first." && false)
 	@echo "Installing sky130 SRAM PDK..."
 	@echo "PDK_ROOT='$(PDK_ROOT)'"
 	@echo "SRAM_LIB_DIR='$(SRAM_LIB_DIR)'"
@@ -100,7 +86,7 @@ sky130-install: $(SRAM_LIB_DIR)
 	@$(MAKE) -B $(INSTALL_DIRS)
 .PHONY: sky130-install
 
-sky130-pdk: $(SKY130_PDKS_DIR)
+sky130-pdk:
 	@echo "Installing SKY130 via ciel..."
 ifeq ($(NIX_BIN),)
 	ciel enable --pdk sky130 $(SKY130_CIEL)
@@ -227,13 +213,11 @@ wipe: uninstall
 	@echo $(SKY130_PDK)
 	@echo $(SRAM_LIB_DIR)
 	@echo $(OPEN_PDKS_DIR)
-	@echo  $(SKY130_PDKS_DIR)
 	@echo "Wiping above PDK repos in 5 sec... (ctrl-c to quit)"
 	@sleep 5
 	@rm -rf $(SKY130_PDK)
 	@rm -rf $(SRAM_LIB_DIR)
 	@rm -rf $(OPEN_PDKS_DIR)
-	@rm -rf $(SKY130_PDKS_DIR)
 .PHONY: wipe
 
 # Build the openram library
