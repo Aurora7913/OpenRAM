@@ -154,7 +154,7 @@ class options(optparse.Values):
     top_process = None
     # Use Nix to initialize the default open-source toolchain.
     # If disabled, OpenRAM uses whatever tools are already in PATH.
-    use_nix = True
+    use_nix = False
     # Variable to select the variant of spice
     spice_name = None
     # The spice executable being used which is derived from the user PATH.
